@@ -1,0 +1,37 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  producer:
+    build: .
+    command: python -u -m producer.main
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      SYMBOLS: btcusdt,ethusdt,solusdt,dogeusdt
+      STREAM_KEY: ticks
+      LOG_LEVEL: INFO
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  consumer:
+    build: .
+    command: python -u -m consumer.main
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      STREAM_KEY: ticks
+      CONSUMER_GROUP: dashboard
+      CONSUMER_NAME: consumer-1
+      LOG_LEVEL: INFO
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
